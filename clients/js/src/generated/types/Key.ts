@@ -20,6 +20,8 @@ export enum Key {
   UseAuthorityRecord,
   CollectionAuthorityRecord,
   TokenOwnedEscrow,
+  TokenRecord,
+  MetadataDelegate,
 }
 
 export function getKeySerializer(
