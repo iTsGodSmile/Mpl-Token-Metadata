@@ -1,92 +1,37 @@
+import { none, publicKey, some, WrappedInstruction } from '@lorisleiva/js-core';
 import {
-  Amount,
-  none,
-  Option,
-  publicKey,
-  PublicKey,
-  some,
-  WrappedInstruction,
-} from '@lorisleiva/js-core';
-import {
-  Collection,
   collectionDetails,
+  findMasterEditionPda,
   printSupply,
-  CreateInstructionAccounts,
-  Creator,
-  create,
-  createArgs,
   PrintSupplyArgs,
   TokenStandard,
-  UsesArgs,
-  findMasterEditionPda,
 } from '../generated';
+import { createHelper, CreateHelperArgs } from './_createHelper';
 
 // Inputs.
-export type CreateNftArgs = CreateInstructionAccounts & {
+export type CreateNftArgs = Omit<
+  CreateHelperArgs,
+  'tokenStandard' | 'collectionDetails' | 'decimals' | 'printSupply'
+> & {
   /** @defaultValue `false` */
   isCollection?: boolean;
-  name: string;
-  symbol?: string;
-  uri: string;
-  sellerFeeBasisPoints: Amount<'%', 2>;
-  creators?: Array<Creator>;
-  primarySaleHappened?: boolean;
-  isMutable?: boolean;
-  collection?: Option<Collection>;
-  uses?: Option<UsesArgs>;
-  ruleSet?: Option<PublicKey>;
+  /** @defaultValue `printSupply('Zero')` */
   printSupply?: PrintSupplyArgs;
 };
 
 export const createNft = (
-  context: Parameters<typeof create>[0],
+  context: Parameters<typeof createHelper>[0],
   input: CreateNftArgs
-): WrappedInstruction => {
-  const {
-    isCollection = false,
-    name,
-    symbol,
-    uri,
-    sellerFeeBasisPoints,
-    creators,
-    primarySaleHappened,
-    isMutable,
-    collection,
-    uses,
-    ruleSet,
-    printSupply: printSupplyArg = printSupply('Zero'),
-    ...accounts
-  } = input;
-  return create(context, {
+): WrappedInstruction =>
+  createHelper(context, {
     masterEdition: findMasterEditionPda(context, {
-      mint: publicKey(accounts.mint),
+      mint: publicKey(input.mint),
     }),
-    ...accounts,
-    createArgs: createArgs('V1', {
-      name,
-      symbol,
-      uri,
-      sellerFeeBasisPoints,
-      creators: some(
-        creators ?? [
-          {
-            address: accounts.updateAuthority ?? context.identity.publicKey,
-            share: 100,
-            verified: true,
-          },
-        ]
-      ),
-      primarySaleHappened,
-      isMutable,
-      tokenStandard: TokenStandard.NonFungible,
-      collection,
-      uses,
-      collectionDetails: isCollection
-        ? some(collectionDetails('V1', { size: 0 }))
-        : none(),
-      ruleSet,
-      decimals: none(),
-      printSupply: some(printSupplyArg),
-    }),
+    ...input,
+    tokenStandard: TokenStandard.NonFungible,
+    collectionDetails: input.isCollection
+      ? some(collectionDetails('V1', { size: 0 }))
+      : none(),
+    decimals: none(),
+    printSupply: some(input.printSupply ?? printSupply('Zero')),
   });
-};
