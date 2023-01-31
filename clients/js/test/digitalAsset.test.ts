@@ -1,4 +1,4 @@
-import { publicKey, some } from '@lorisleiva/js-core';
+import { publicKey, some } from '@lorisleiva/js-test';
 import test from 'ava';
 import {
   DigitalAsset,
