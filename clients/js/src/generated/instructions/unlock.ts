@@ -22,7 +22,7 @@ import { UnlockArgs, UnlockArgsArgs, getUnlockArgsSerializer } from '../types';
 
 // Accounts.
 export type UnlockInstructionAccounts = {
-  /** Delegate account */
+  /** Delegate or freeze authority */
   authority?: Signer;
   /** Token owner account */
   tokenOwner?: PublicKey;
