@@ -15,30 +15,43 @@ import {
   WrappedInstruction,
   checkForIsWritableOverride as isWritable,
   mapSerializer,
+  publicKey,
 } from '@metaplex-foundation/umi';
-import { VerifyArgs, VerifyArgsArgs, getVerifyArgsSerializer } from '../types';
+import {
+  VerificationArgs,
+  VerificationArgsArgs,
+  getVerificationArgsSerializer,
+} from '../types';
 
 // Accounts.
 export type VerifyInstructionAccounts = {
+  /** Creator to verify, collection update authority or delegate */
+  authority?: Signer;
+  /** Delegate record PDA */
+  delegateRecord?: PublicKey;
   /** Metadata account */
   metadata: PublicKey;
-  /** Collection Update authority */
-  collectionAuthority: Signer;
-  /** payer */
-  payer?: Signer;
-  /** Token Authorization Rules account */
-  authorizationRules?: PublicKey;
-  /** Token Authorization Rules Program */
-  authorizationRulesProgram?: PublicKey;
+  /** Mint of the Collection */
+  collectionMint?: PublicKey;
+  /** Metadata Account of the Collection */
+  collectionMetadata?: PublicKey;
+  /** Master Edition Account of the Collection Token */
+  collectionMasterEdition?: PublicKey;
+  /** System program */
+  systemProgram?: PublicKey;
+  /** Instructions sysvar account */
+  sysvarInstructions?: PublicKey;
 };
 
 // Arguments.
 export type VerifyInstructionData = {
   discriminator: number;
-  verifyArgs: VerifyArgs;
+  verificationArgs: VerificationArgs;
 };
 
-export type VerifyInstructionDataArgs = { verifyArgs: VerifyArgsArgs };
+export type VerifyInstructionDataArgs = {
+  verificationArgs: VerificationArgsArgs;
+};
 
 export function getVerifyInstructionDataSerializer(
   context: Pick<Context, 'serializer'>
@@ -52,7 +65,7 @@ export function getVerifyInstructionDataSerializer(
     s.struct<VerifyInstructionData>(
       [
         ['discriminator', s.u8()],
-        ['verifyArgs', getVerifyArgsSerializer(context)],
+        ['verificationArgs', getVerificationArgsSerializer(context)],
       ],
       { description: 'VerifyInstructionData' }
     ),
@@ -62,7 +75,7 @@ export function getVerifyInstructionDataSerializer(
 
 // Instruction.
 export function verify(
-  context: Pick<Context, 'serializer' | 'programs' | 'payer'>,
+  context: Pick<Context, 'serializer' | 'programs' | 'identity'>,
   input: VerifyInstructionAccounts & VerifyInstructionDataArgs
 ): WrappedInstruction {
   const signers: Signer[] = [];
@@ -75,17 +88,49 @@ export function verify(
   );
 
   // Resolved accounts.
+  const authorityAccount = input.authority ?? context.identity;
+  const delegateRecordAccount = input.delegateRecord ?? {
+    ...programId,
+    isWritable: false,
+  };
   const metadataAccount = input.metadata;
-  const collectionAuthorityAccount = input.collectionAuthority;
-  const payerAccount = input.payer ?? context.payer;
-  const authorizationRulesAccount = input.authorizationRules ?? {
+  const collectionMintAccount = input.collectionMint ?? {
     ...programId,
     isWritable: false,
   };
-  const authorizationRulesProgramAccount = input.authorizationRulesProgram ?? {
+  const collectionMetadataAccount = input.collectionMetadata ?? {
     ...programId,
     isWritable: false,
   };
+  const collectionMasterEditionAccount = input.collectionMasterEdition ?? {
+    ...programId,
+    isWritable: false,
+  };
+  const systemProgramAccount = input.systemProgram ?? {
+    ...context.programs.getPublicKey(
+      'splSystem',
+      '11111111111111111111111111111111'
+    ),
+    isWritable: false,
+  };
+  const sysvarInstructionsAccount =
+    input.sysvarInstructions ??
+    publicKey('Sysvar1nstructions1111111111111111111111111');
+
+  // Authority.
+  signers.push(authorityAccount);
+  keys.push({
+    pubkey: authorityAccount.publicKey,
+    isSigner: true,
+    isWritable: isWritable(authorityAccount, false),
+  });
+
+  // Delegate Record.
+  keys.push({
+    pubkey: delegateRecordAccount,
+    isSigner: false,
+    isWritable: isWritable(delegateRecordAccount, false),
+  });
 
   // Metadata.
   keys.push({
@@ -94,34 +139,39 @@ export function verify(
     isWritable: isWritable(metadataAccount, true),
   });
 
-  // Collection Authority.
-  signers.push(collectionAuthorityAccount);
+  // Collection Mint.
   keys.push({
-    pubkey: collectionAuthorityAccount.publicKey,
-    isSigner: true,
-    isWritable: isWritable(collectionAuthorityAccount, true),
-  });
-
-  // Payer.
-  signers.push(payerAccount);
-  keys.push({
-    pubkey: payerAccount.publicKey,
-    isSigner: true,
-    isWritable: isWritable(payerAccount, true),
-  });
-
-  // Authorization Rules.
-  keys.push({
-    pubkey: authorizationRulesAccount,
+    pubkey: collectionMintAccount,
     isSigner: false,
-    isWritable: isWritable(authorizationRulesAccount, false),
+    isWritable: isWritable(collectionMintAccount, false),
   });
 
-  // Authorization Rules Program.
+  // Collection Metadata.
   keys.push({
-    pubkey: authorizationRulesProgramAccount,
+    pubkey: collectionMetadataAccount,
     isSigner: false,
-    isWritable: isWritable(authorizationRulesProgramAccount, false),
+    isWritable: isWritable(collectionMetadataAccount, true),
+  });
+
+  // Collection Master Edition.
+  keys.push({
+    pubkey: collectionMasterEditionAccount,
+    isSigner: false,
+    isWritable: isWritable(collectionMasterEditionAccount, false),
+  });
+
+  // System Program.
+  keys.push({
+    pubkey: systemProgramAccount,
+    isSigner: false,
+    isWritable: isWritable(systemProgramAccount, false),
+  });
+
+  // Sysvar Instructions.
+  keys.push({
+    pubkey: sysvarInstructionsAccount,
+    isSigner: false,
+    isWritable: isWritable(sysvarInstructionsAccount, false),
   });
 
   // Data.
