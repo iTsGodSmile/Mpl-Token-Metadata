@@ -65,7 +65,7 @@ export type UpdateV1InstructionAccounts = {
   payer?: Signer;
   /** System program */
   systemProgram?: PublicKey;
-  /** System program */
+  /** Instructions sysvar account */
   sysvarInstructions?: PublicKey;
   /** Token Authorization Rules Program */
   authorizationRulesProgram?: PublicKey;
@@ -289,7 +289,7 @@ export function updateV1(
   keys.push({
     pubkey: resolvedAccounts.edition,
     isSigner: false,
-    isWritable: isWritable(resolvedAccounts.edition, true),
+    isWritable: isWritable(resolvedAccounts.edition, false),
   });
 
   // Payer.
